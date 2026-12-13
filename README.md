@@ -1,58 +1,121 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# EduLearn Service API (Laravel 13)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Backend RESTful API for an interactive learning media and educational game score platform, built for `INF60256` (Perancangan dan Pengembangan Service API) and `INF60156` (Praktik Perancangan dan Pengembangan Service API), Program Studi S1 Teknologi Informasi, DPTEI Fakultas Teknik UNY.
 
-## About Laravel
+This README is for students, instructors, and reviewers who want to run, test, and inspect the API locally. It covers setup, demo accounts, endpoints, OpenAPI/Swagger UI, Postman testing, and security verification.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Features Mapped to RPS Weeks 1–16
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- **Design-First OpenAPI 3.0 (`docs/openapi.yaml`)** and interactive Swagger UI at `/api/docs`.
+- **Product Backlog (`docs/PRODUCT_BACKLOG.md`)** and **API Test Matrix (`docs/TEST_MATRIX.md`)**.
+- **RESTful Full CRUD** with query filtering, searching, sorting, and pagination (`/api/v1/courses`, nested `/api/v1/courses/{course}/modules`, `/api/v1/enrollments`, `/api/v1/scores`).
+- **Stateless JWT Authentication (HS256)** in `app/Services/JwtService.php` with algorithm pinning, token rotation (`/auth/refresh`), and revocation blacklist (`/auth/logout`).
+- **RBAC + Anti-BOLA Protection** via `EnsureRole` middleware (`student`, `instructor`, `admin`) and Laravel Policies (`CoursePolicy`, `ModulePolicy`, `EnrollmentPolicy`, `GameScorePolicy`).
+- **Rate Limiting, CORS, Response Caching & Safe JSON Errors** (`10 req/min` on auth endpoints, `60 req/min` on standard API endpoints, cached course game leaderboards, standardized error payloads without stack trace leaks).
+- **Interactive Web Client** at `/api-demo` consuming `/api/v1/*` with a live HTTP Request/Response Inspector.
+- **Ready-to-Import Postman Collection** at `docs/postman_collection.json`.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Before You Begin
 
-## Learning Laravel
+Make sure you have:
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+- PHP 8.3 or newer with `pdo_sqlite` enabled
+- Composer 2.x
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Quick Start
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+1. Install Composer dependencies:
 
-## Agentic Development
+   ```bash
+   composer install
+   ```
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+2. Create the environment file, generate application and JWT keys, and prepare the SQLite database:
+
+   ```bash
+   cp .env.example .env
+   php artisan key:generate
+   ```
+
+   Set a strong random value for `JWT_SECRET` in `.env` (at least 32 characters).
+
+3. Run migrations and seed the demo data:
+
+   ```bash
+   php artisan migrate --seed
+   ```
+
+4. Start the local server:
+
+   ```bash
+   php artisan serve
+   ```
+
+5. Open these URLs in your browser:
+
+   - Swagger UI: `http://127.0.0.1:8000/api/docs`
+   - Interactive Web Client: `http://127.0.0.1:8000/api-demo`
+   - Health check: `http://127.0.0.1:8000/api/v1/health`
+   - Existing starter page: `http://127.0.0.1:8000/awal`
+
+## Seeded Demo Accounts
+
+All seeded demo accounts use password `Password123!`:
+
+| Role | Name | Email | Capabilities |
+|---|---|---|---|
+| `admin` | Admin DPTEI UNY | `admin@edulearn.test` | Full access to all courses, modules, enrollments, and scores |
+| `instructor` | Indra Hidayatulloh | `instructor@edulearn.test` | Manages own courses and modules; views student scores |
+| `instructor` | Muhammad Resa Arif | `instructor2@edulearn.test` | Second instructor account for testing cross-instructor anti-BOLA |
+| `student` | Dinta Ayu Febriyanti | `student@edulearn.test` | Browses published courses, manages own enrollments and game scores |
+| `student` | Raka Pratama | `student2@edulearn.test` | Second student account for testing cross-student anti-BOLA |
+
+## API Endpoint Summary
+
+| Method | Endpoint | Access | Purpose |
+|---|---|---|---|
+| `GET` | `/api/v1/health` | Public | Service status and version |
+| `POST` | `/api/v1/auth/register` | Public (`10/min`) | Register a new `student` account and return JWT |
+| `POST` | `/api/v1/auth/login` | Public (`10/min`) | Sign in and receive HS256 JWT |
+| `GET` | `/api/v1/auth/me` | JWT | Retrieve authenticated user profile |
+| `POST` | `/api/v1/auth/refresh` | JWT | Issue a new JWT and revoke the previous `jti` |
+| `POST` | `/api/v1/auth/logout` | JWT | Revoke current JWT `jti` |
+| `GET` | `/api/v1/courses` | Public / Optional JWT | Filter, search, sort, and paginate courses |
+| `GET` | `/api/v1/courses/{course}` | Public / Owner / Admin | View course detail and modules |
+| `POST` | `/api/v1/courses` | JWT (`instructor`, `admin`) | Create a course |
+| `PATCH` | `/api/v1/courses/{course}` | JWT (Owner or `admin`) | Update a course |
+| `DELETE` | `/api/v1/courses/{course}` | JWT (Owner or `admin`) | Delete a course |
+| `GET` | `/api/v1/courses/{course}/modules` | Public / Owner / Admin | List ordered modules |
+| `POST` | `/api/v1/courses/{course}/modules` | JWT (Owner or `admin`) | Add a module |
+| `PATCH` | `/api/v1/courses/{course}/modules/{module}` | JWT (Owner or `admin`) | Update a module |
+| `DELETE` | `/api/v1/courses/{course}/modules/{module}` | JWT (Owner or `admin`) | Delete a module |
+| `GET` | `/api/v1/enrollments` | JWT | List own enrollments (all for `admin`) |
+| `POST` | `/api/v1/enrollments` | JWT (`student`, `admin`) | Enroll in a published course (`409` on duplicate) |
+| `GET` | `/api/v1/enrollments/{enrollment}` | JWT (Owner or `admin`) | View one enrollment (anti-BOLA) |
+| `PATCH` | `/api/v1/enrollments/{enrollment}` | JWT (Owner or `admin`) | Update learning progress (`100%` marks completed) |
+| `DELETE` | `/api/v1/enrollments/{enrollment}` | JWT (Owner or `admin`) | Delete enrollment |
+| `GET` | `/api/v1/scores` | JWT | View game score history |
+| `POST` | `/api/v1/scores` | JWT | Submit educational game score (invalidates leaderboard cache) |
+| `DELETE` | `/api/v1/scores/{score}` | JWT (Owner or `admin`) | Delete a score entry |
+| `GET` | `/api/v1/courses/{course}/leaderboard` | Public (cached 60s) | Ranked top scores without user emails |
+
+## Testing and Code Quality
+
+Run the automated PHPUnit test suite (covers auth, JWT revocation, RBAC, anti-BOLA, validation, caching, CORS, and rate limiting):
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+php artisan test
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Check PSR-12 / Laravel Pint formatting:
 
-## Contributing
+```bash
+./vendor/bin/pint --test
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## Importing Into Postman
 
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+1. Open Postman and click **Import**.
+2. Select `docs/postman_collection.json`.
+3. Run **02. Auth → Login as Student** and **Login as Instructor**; the collection scripts automatically store the returned JWT tokens in collection variables.
+4. Run any folder or use **Collection Runner** to execute all positive, negative, and security assertions.

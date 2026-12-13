@@ -1,0 +1,1004 @@
+openapi: 3.0.3
+info:
+  title: EduLearn Service API
+  version: 1.0.0
+  description: |
+    RESTful Backend API untuk platform media belajar digital dan skor game edukasi.
+    Dirancang dengan pendekatan Design-First sesuai RPS INF60256 & INF60156
+    (Program Studi S1 Teknologi Informasi, DPTEI FT UNY).
+
+    Fitur utama:
+    - Stateless JWT Authentication (HS256) dengan token rotation & revocation (`jti` blacklist)
+    - Role-Based Access Control (RBAC: `student`, `instructor`, `admin`)
+    - Anti-BOLA (Broken Object Level Authorization) berbasis kepemilikan resource
+    - Filtering, searching, sorting, dan pagination terstandar
+    - Rate Limiting, CORS, Response Caching leaderboard, dan kontrak error JSON aman
+  contact:
+    name: Dinta Ayu Febriyanti (dafy-tech)
+    url: https://github.com/dafy-tech/aplikasi-web
+servers:
+  - url: http://127.0.0.1:8000/api/v1
+    description: Local Development Server
+  - url: http://localhost:8000/api/v1
+    description: Localhost Alternative
+tags:
+  - name: System
+    description: Health check dan metadata layanan
+  - name: Auth
+    description: Registrasi, login, refresh, logout, dan profil pengguna berbasis JWT
+  - name: Courses
+    description: Katalog dan manajemen mata ajar / media belajar digital
+  - name: Modules
+    description: Modul materi bersarang di dalam sebuah course
+  - name: Enrollments
+    description: Pendaftaran kursus dan progres belajar mahasiswa (terproteksi anti-BOLA)
+  - name: Game Scores
+    description: Pengiriman skor game edukasi (Unity/Construct) dan leaderboard publik
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Masukkan access token JWT yang didapat dari `/auth/login` atau `/auth/register`.
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [success, error]
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              example: VALIDATION_ERROR
+            message:
+              type: string
+              example: Data yang dikirim tidak valid.
+            details:
+              type: object
+              nullable: true
+              additionalProperties: true
+    PaginationMeta:
+      type: object
+      properties:
+        current_page:
+          type: integer
+          example: 1
+        per_page:
+          type: integer
+          example: 10
+        total:
+          type: integer
+          example: 24
+        last_page:
+          type: integer
+          example: 3
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 3
+        name:
+          type: string
+          example: Dinta Ayu Febriyanti
+        email:
+          type: string
+          format: email
+          example: student@edulearn.test
+        role:
+          type: string
+          enum: [student, instructor, admin]
+          example: student
+        created_at:
+          type: string
+          format: date-time
+    AuthTokenData:
+      type: object
+      properties:
+        token_type:
+          type: string
+          example: Bearer
+        access_token:
+          type: string
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        expires_in:
+          type: integer
+          example: 3600
+        user:
+          $ref: '#/components/schemas/User'
+    Course:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        code:
+          type: string
+          example: MUL-101
+        title:
+          type: string
+          example: Desain UI/UX dan Media Interaktif
+        slug:
+          type: string
+          example: desain-ui-ux-dan-media-interaktif
+        description:
+          type: string
+        category:
+          type: string
+          enum: [multimedia, software_engineering, game_dev, data_science, network]
+          example: multimedia
+        level:
+          type: string
+          enum: [beginner, intermediate, advanced]
+          example: intermediate
+        status:
+          type: string
+          enum: [draft, published, archived]
+          example: published
+        duration_minutes:
+          type: integer
+          example: 240
+        modules_count:
+          type: integer
+          example: 4
+        instructor:
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    CourseInput:
+      type: object
+      required: [code, title, description, category, level]
+      properties:
+        code:
+          type: string
+          maxLength: 32
+          example: GMD-201
+        title:
+          type: string
+          minLength: 3
+          maxLength: 160
+          example: Pengembangan Game Edukasi 2D dengan Unity
+        description:
+          type: string
+          minLength: 10
+          example: Membangun game edukasi interaktif mulai dari GDD, aset UI, hingga user testing.
+        category:
+          type: string
+          enum: [multimedia, software_engineering, game_dev, data_science, network]
+          example: game_dev
+        level:
+          type: string
+          enum: [beginner, intermediate, advanced]
+          example: intermediate
+        status:
+          type: string
+          enum: [draft, published, archived]
+          default: draft
+        duration_minutes:
+          type: integer
+          minimum: 15
+          maximum: 10000
+          default: 120
+    Module:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 10
+        course_id:
+          type: integer
+          example: 1
+        title:
+          type: string
+          example: Menyusun Game Design Document (GDD)
+        content_type:
+          type: string
+          enum: [article, video, interactive, quiz]
+          example: interactive
+        content_summary:
+          type: string
+        order_index:
+          type: integer
+          example: 1
+        duration_minutes:
+          type: integer
+          example: 45
+        is_preview:
+          type: boolean
+          example: true
+        created_at:
+          type: string
+          format: date-time
+    ModuleInput:
+      type: object
+      required: [title, content_type, content_summary, order_index, duration_minutes]
+      properties:
+        title:
+          type: string
+          minLength: 3
+          maxLength: 160
+        content_type:
+          type: string
+          enum: [article, video, interactive, quiz]
+        content_summary:
+          type: string
+          minLength: 5
+        order_index:
+          type: integer
+          minimum: 1
+        duration_minutes:
+          type: integer
+          minimum: 1
+          maximum: 600
+        is_preview:
+          type: boolean
+          default: false
+    Enrollment:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        user_id:
+          type: integer
+          example: 3
+        course_id:
+          type: integer
+          example: 1
+        status:
+          type: string
+          enum: [active, completed, dropped]
+          example: active
+        progress_percent:
+          type: integer
+          minimum: 0
+          maximum: 100
+          example: 60
+        enrolled_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        course:
+          $ref: '#/components/schemas/Course'
+    GameScore:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 5
+        user_id:
+          type: integer
+          example: 3
+        course_id:
+          type: integer
+          example: 2
+        game_title:
+          type: string
+          example: Finding Treasure - Perakitan PC
+        score:
+          type: integer
+          example: 920
+        max_score:
+          type: integer
+          example: 1000
+        accuracy_percent:
+          type: number
+          format: float
+          example: 92.0
+        completion_seconds:
+          type: integer
+          example: 185
+        played_at:
+          type: string
+          format: date-time
+        player_name:
+          type: string
+          example: Dinta Ayu Febriyanti
+    GameScoreInput:
+      type: object
+      required: [course_id, game_title, score, max_score, completion_seconds]
+      properties:
+        course_id:
+          type: integer
+          example: 2
+        game_title:
+          type: string
+          minLength: 3
+          maxLength: 160
+          example: Finding Treasure - Perakitan PC
+        score:
+          type: integer
+          minimum: 0
+          example: 920
+        max_score:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          example: 1000
+        completion_seconds:
+          type: integer
+          minimum: 1
+          maximum: 86400
+          example: 185
+    LeaderboardEntry:
+      type: object
+      properties:
+        rank:
+          type: integer
+          example: 1
+        player_name:
+          type: string
+          example: Dinta Ayu Febriyanti
+        game_title:
+          type: string
+          example: Finding Treasure - Perakitan PC
+        best_score:
+          type: integer
+          example: 950
+        max_score:
+          type: integer
+          example: 1000
+        accuracy_percent:
+          type: number
+          format: float
+          example: 95.0
+        completion_seconds:
+          type: integer
+          example: 160
+        played_at:
+          type: string
+          format: date-time
+  responses:
+    Unauthorized:
+      description: Token JWT tidak ada, tidak valid, kadaluarsa, atau sudah di-revoke.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: Akses ditolak oleh RBAC atau proteksi kepemilikan (anti-BOLA).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Resource tidak ditemukan.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ValidationError:
+      description: Validasi input gagal.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    TooManyRequests:
+      description: Melebihi batas rate limit permintaan.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+          description: Detik tunggu sebelum mencoba lagi.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+paths:
+  /health:
+    get:
+      tags: [System]
+      summary: Cek status layanan API
+      responses:
+        '200':
+          description: Layanan aktif
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: EduLearn Service API is operational.
+                  data:
+                    type: object
+                    properties:
+                      status:
+                        type: string
+                        example: ok
+                      version:
+                        type: string
+                        example: 1.0.0
+                      timestamp:
+                        type: string
+                        format: date-time
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Registrasi akun mahasiswa baru
+      description: Role selalu dipaksa menjadi `student` oleh server untuk mencegah eskalasi hak akses.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password, password_confirmation]
+              properties:
+                name:
+                  type: string
+                  example: Raka Pratama
+                email:
+                  type: string
+                  format: email
+                  example: raka@edulearn.test
+                password:
+                  type: string
+                  minLength: 8
+                  example: SecretPass123!
+                password_confirmation:
+                  type: string
+                  example: SecretPass123!
+      responses:
+        '201':
+          description: Akun berhasil dibuat beserta token JWT
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/AuthTokenData'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Login dan dapatkan access token JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: student@edulearn.test
+                password:
+                  type: string
+                  example: Password123!
+      responses:
+        '200':
+          description: Login berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/AuthTokenData'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Ambil profil pengguna dari token JWT aktif
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Profil pengguna
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotasi token JWT aktif dan revoke token lama
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Token baru berhasil diterbitkan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/AuthTokenData'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Logout dan masukkan token (`jti`) ke daftar blacklist
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Logout berhasil
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /courses:
+    get:
+      tags: [Courses]
+      summary: Daftar course dengan filtering, search, sorting, dan pagination
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+            enum: [multimedia, software_engineering, game_dev, data_science, network]
+        - name: level
+          in: query
+          schema:
+            type: string
+            enum: [beginner, intermediate, advanced]
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [newest, oldest, title, duration]
+            default: newest
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        '200':
+          description: Daftar course terpaginasi
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Course'
+                  meta:
+                    type: object
+                    properties:
+                      pagination:
+                        $ref: '#/components/schemas/PaginationMeta'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      tags: [Courses]
+      summary: Buat course baru (khusus `instructor` atau `admin`)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourseInput'
+      responses:
+        '201':
+          description: Course berhasil dibuat
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /courses/{course}:
+    parameters:
+      - name: course
+        in: path
+        required: true
+        schema:
+          type: integer
+    get:
+      tags: [Courses]
+      summary: Detail satu course beserta modulnya
+      responses:
+        '200':
+          description: Detail course
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Courses]
+      summary: Perbarui course (pemilik `instructor` atau `admin`)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourseInput'
+      responses:
+        '200':
+          description: Course berhasil diperbarui
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags: [Courses]
+      summary: Hapus course (pemilik `instructor` atau `admin`)
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Course berhasil dihapus
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /courses/{course}/modules:
+    parameters:
+      - name: course
+        in: path
+        required: true
+        schema:
+          type: integer
+    get:
+      tags: [Modules]
+      summary: Daftar modul dari sebuah course
+      responses:
+        '200':
+          description: Daftar modul terurut
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Modules]
+      summary: Tambah modul baru pada course (pemilik `instructor` atau `admin`)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModuleInput'
+      responses:
+        '201':
+          description: Modul berhasil ditambahkan
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /courses/{course}/modules/{module}:
+    parameters:
+      - name: course
+        in: path
+        required: true
+        schema:
+          type: integer
+      - name: module
+        in: path
+        required: true
+        schema:
+          type: integer
+    patch:
+      tags: [Modules]
+      summary: Perbarui modul (pemilik `instructor` atau `admin`)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModuleInput'
+      responses:
+        '200':
+          description: Modul berhasil diperbarui
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Modules]
+      summary: Hapus modul (pemilik `instructor` atau `admin`)
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Modul berhasil dihapus
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /enrollments:
+    get:
+      tags: [Enrollments]
+      summary: Daftar pendaftaran kursus (mahasiswa hanya melihat miliknya; admin melihat semua)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [active, completed, dropped]
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        '200':
+          description: Daftar enrollment
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Enrollments]
+      summary: Daftar ke sebuah course berstatus `published`
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [course_id]
+              properties:
+                course_id:
+                  type: integer
+                  example: 1
+      responses:
+        '201':
+          description: Berhasil terdaftar
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Sudah terdaftar pada course ini
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /enrollments/{enrollment}:
+    parameters:
+      - name: enrollment
+        in: path
+        required: true
+        schema:
+          type: integer
+    get:
+      tags: [Enrollments]
+      summary: Detail satu enrollment (anti-BOLA: hanya pemilik atau admin)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Detail enrollment
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Enrollments]
+      summary: Perbarui progres belajar (anti-BOLA: hanya pemilik atau admin)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                progress_percent:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+                  example: 75
+                status:
+                  type: string
+                  enum: [active, completed, dropped]
+      responses:
+        '200':
+          description: Progres berhasil diperbarui
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags: [Enrollments]
+      summary: Batalkan enrollment (anti-BOLA: hanya pemilik atau admin)
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Enrollment dihapus
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /scores:
+    get:
+      tags: [Game Scores]
+      summary: Riwayat skor game edukasi (mahasiswa melihat miliknya; instructor/admin melihat semua)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: course_id
+          in: query
+          schema:
+            type: integer
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        '200':
+          description: Daftar skor game
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Game Scores]
+      summary: Kirim skor game edukasi baru (kompatibel Unity / Construct)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GameScoreInput'
+      responses:
+        '201':
+          description: Skor tersimpan dan cache leaderboard diperbarui
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /scores/{score}:
+    parameters:
+      - name: score
+        in: path
+        required: true
+        schema:
+          type: integer
+    delete:
+      tags: [Game Scores]
+      summary: Hapus entri skor (anti-BOLA: hanya pemilik atau admin)
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Skor dihapus
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /courses/{course}/leaderboard:
+    parameters:
+      - name: course
+        in: path
+        required: true
+        schema:
+          type: integer
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 25
+          default: 10
+    get:
+      tags: [Game Scores]
+      summary: Papan peringkat skor game publik untuk sebuah course (ter-cache)
+      description: Hanya mengembalikan nama pemain dan metrik skor tanpa email atau data sensitif.
+      responses:
+        '200':
+          description: Leaderboard course
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LeaderboardEntry'
+        '404':
+          $ref: '#/components/responses/NotFound'
