@@ -133,9 +133,12 @@ final class EnrollmentAndGameScoreApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.status', 'ok');
 
+        $this->get('/')->assertOk()->assertSee('EduLearn')->assertSee('/css/edulearn.css')->assertSee('/js/edulearn.js');
+        $this->get('/edulearn')->assertOk()->assertSee('Katalog kursus');
         $this->get('/api/openapi.yaml')->assertOk();
         $this->get('/api/docs')->assertOk()->assertSee('SwaggerUIBundle');
         $this->get('/api-demo')->assertOk()->assertSee('EduLearn API Studio');
         $this->get('/awal')->assertOk()->assertSee('Aplikasi Web Pertama');
+        $this->assertFileExists(public_path('images/edulearn-hero.jpg'));
     }
 }

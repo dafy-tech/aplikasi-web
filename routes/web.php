@@ -3,8 +3,12 @@
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return view('welcome');
-});
+    return view('edulearn');
+})->name('home');
+
+Route::get('/edulearn', function () {
+    return view('edulearn');
+})->name('edulearn');
 
 Route::get('/awal', function () {
     return view('awal');

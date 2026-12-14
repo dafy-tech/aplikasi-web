@@ -53,10 +53,11 @@ Make sure you have:
 
 5. Open these URLs in your browser:
 
-   - Swagger UI: `http://127.0.0.1:8000/api/docs`
-   - Interactive Web Client: `http://127.0.0.1:8000/api-demo`
-   - Health check: `http://127.0.0.1:8000/api/v1/health`
-   - Existing starter page: `http://127.0.0.1:8000/awal`
+   - **EduLearn Website (Ready-to-Use End-User UI):** `http://127.0.0.1:8000/` (or `/edulearn`)
+   - **Swagger UI (OpenAPI 3.0 Docs):** `http://127.0.0.1:8000/api/docs`
+   - **Developer API Studio (Live HTTP Inspector):** `http://127.0.0.1:8000/api-demo`
+   - **Health check:** `http://127.0.0.1:8000/api/v1/health`
+   - **Existing starter page:** `http://127.0.0.1:8000/awal`
 
 ## Seeded Demo Accounts
 
