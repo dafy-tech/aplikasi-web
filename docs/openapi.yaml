@@ -853,7 +853,7 @@ paths:
           type: integer
     get:
       tags: [Enrollments]
-      summary: Detail satu enrollment (anti-BOLA: hanya pemilik atau admin)
+      summary: "Detail satu enrollment (anti-BOLA: hanya pemilik atau admin)"
       security:
         - bearerAuth: []
       responses:
@@ -867,7 +867,7 @@ paths:
           $ref: '#/components/responses/NotFound'
     patch:
       tags: [Enrollments]
-      summary: Perbarui progres belajar (anti-BOLA: hanya pemilik atau admin)
+      summary: "Perbarui progres belajar (anti-BOLA: hanya pemilik atau admin)"
       security:
         - bearerAuth: []
       requestBody:
@@ -896,7 +896,7 @@ paths:
           $ref: '#/components/responses/ValidationError'
     delete:
       tags: [Enrollments]
-      summary: Batalkan enrollment (anti-BOLA: hanya pemilik atau admin)
+      summary: "Batalkan enrollment (anti-BOLA: hanya pemilik atau admin)"
       security:
         - bearerAuth: []
       responses:
@@ -956,7 +956,7 @@ paths:
           type: integer
     delete:
       tags: [Game Scores]
-      summary: Hapus entri skor (anti-BOLA: hanya pemilik atau admin)
+      summary: "Hapus entri skor (anti-BOLA: hanya pemilik atau admin)"
       security:
         - bearerAuth: []
       responses:

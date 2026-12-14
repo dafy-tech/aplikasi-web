@@ -16,7 +16,7 @@ Route::get('/openapi.yaml', function () {
 
     return response()->file($path, [
         'Content-Type' => 'application/yaml; charset=UTF-8',
-        'Cache-Control' => 'public, max-age=300',
+        'Cache-Control' => 'no-cache, must-revalidate',
     ]);
 })->name('api.openapi');
 
